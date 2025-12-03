@@ -1,0 +1,7 @@
+huggingface_hub
+chromadb
+sentence-transformers
+pandas
+numpy
+openai-whisper
+pyaudio

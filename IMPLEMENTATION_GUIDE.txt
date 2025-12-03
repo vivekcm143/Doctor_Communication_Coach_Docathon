@@ -1,0 +1,194 @@
+
+CLEAR RUBRIC IMPLEMENTATION GUIDE
+For Engineering Team
+
+DELIVERABLES SUMMARY
+─────────────────────
+
+✅ 1. aetcom_framework_reference.json
+   Purpose: Complete AETCOM + CLEAR framework reference
+   Use for: Rule engine config, LLM prompts, evaluation reference
+
+✅ 2. CLEAR_full_rubric_v1.json
+   Purpose: Condensed 0-10 scoring rubric
+   Use for: UI display, quick reference
+
+✅ 3. clear_hybrid_scoring_engine.py
+   Purpose: Complete scoring pipeline
+   Features: Rule engine + LLM + hybrid formula + feedback generator
+
+✅ 4. experimental_scenarios_CLEAR.json
+   Purpose: Training scenarios in CLEAR format (3 scenarios, 27 responses)
+
+✅ 5. experimental_scenarios_CLEAR.csv
+   Purpose: RAG-ready dataset (27 rows × 29 columns)
+
+✅ 6. convert_to_clear_rubric.py
+   Purpose: Conversion utility for future data
+
+
+ARCHITECTURE: HYBRID SCORING PIPELINE
+──────────────────────────────────────
+
+STEP 1: INPUT
+→ Transcript (or audio → Whisper API → transcript)
+→ Clean and segment by speaker
+
+STEP 2: RULE ENGINE
+For each domain: Extract linguistic markers
+→ CONNECT: emotion words, stabilizing phrases, defensive language
+→ LISTEN: reflective phrases, clarifying questions, interrupts
+→ EXPLAIN: jargon count, structure markers, check understanding
+→ ALIGN: option keywords, values questions, coercive phrases
+→ RESPECT: professional markers, privacy phrases, disrespect
+
+Score: -2 to +3 → normalized to 0-10
+Output: score + evidence string
+
+STEP 3: LLM SCORING
+Send domain-specific prompt to Llama-3-8B
+→ Model evaluates 0-10 using rubric descriptors
+→ Returns: numeric score + 1-2 sentence justification
+
+STEP 4: HYBRID SCORE
+Formula: final = (0.7 × LLM) + (0.3 × rule_normalized)
+Clamp to [0, 10]
+
+STEP 5: AGGREGATION
+total = CONNECT + LISTEN + EXPLAIN + ALIGN + RESPECT  (max 50)
+percentage = (total / 50) × 100
+Pass threshold: 60%
+
+STEP 6: FEEDBACK ENGINE
+For domains with score ≤ 6:
+→ Generate coaching tip + example phrase + practice task
+
+STEP 7: ANALYTICS DASHBOARD
+→ Student progress over time
+→ Domain strengths/weaknesses
+→ Red flag tracking
+→ Cohort comparison
+
+
+INTEGRATION INSTRUCTIONS
+─────────────────────────
+
+1. INSTALL DEPENDENCIES
+   pip install pandas numpy huggingface_hub sentence-transformers
+
+2. SET UP API
+   export HUGGINGFACEHUB_API_TOKEN="your_token"
+
+3. RUN SCORING
+   from clear_hybrid_scoring_engine import assess_transcript
+   result = assess_transcript(transcript, hf_token)
+   print(f"Score: {result['percentage']}%")
+
+4. RAG SETUP (Vector Database)
+   - Load experimental_scenarios_CLEAR.csv
+   - Embed 'rag_text' column using sentence-transformers
+   - Ingest to Pinecone/Weaviate/Chroma
+   - Query for similar scenarios during evaluation
+
+5. DATABASE SCHEMA (Recommended)
+   table: assessments
+   - id (UUID)
+   - student_id (UUID)
+   - scenario_id (VARCHAR)
+   - timestamp (DATETIME)
+   - transcript (TEXT)
+   - scores (JSONB)  # Store full result
+   - red_flags (ARRAY)
+   - passed (BOOLEAN)
+
+
+KEY FORMULAS
+────────────
+
+Rule Score Normalization:
+  rule_normalized = ((rule_raw + 2) / 5) × 10
+
+Hybrid Score:
+  final_domain = round((llm × 0.7) + (rule_normalized × 0.3), 1)
+
+Total Score:
+  raw_total = sum of 5 domains (0-50)
+  percentage = (raw_total / 50) × 100
+
+
+RED FLAGS (Critical)
+────────────────────
+Auto-fail if present (even if score > 60%):
+- coercion
+- risk_hiding
+- false_hope
+- breach_of_confidentiality
+
+
+EXPECTED OUTPUT FORMAT
+──────────────────────
+
+{
+  "assessment_id": "uuid",
+  "domain_scores": {
+    "CONNECT": {
+      "final_score": 6.5,
+      "llm_score": 7.0,
+      "llm_justification": "...",
+      "rule_score_normalized": 5.0,
+      "rule_evidence": "..."
+    },
+    ... (4 more domains)
+  },
+  "raw_total": 32.5,
+  "percentage": 65.0,
+  "passed": true,
+  "red_flags": [],
+  "feedback": [
+    {
+      "domain": "CONNECT",
+      "suggestion": "...",
+      "example": "...",
+      "practice": "..."
+    }
+  ]
+}
+
+
+DEPLOYMENT CHECKLIST
+────────────────────
+
+Backend:
+□ Load CLEAR rubric at startup
+□ Initialize HuggingFace client
+□ Implement rule engine
+□ Set up LLM scoring with retry logic
+□ Create hybrid scoring function
+□ Build feedback generator
+
+Database:
+□ Create assessments table
+□ Index on student_id, timestamp
+□ Set up backups
+
+API Endpoints:
+□ POST /assess - Submit transcript
+□ GET /assessments/:student_id - History
+□ GET /feedback/:assessment_id - Detailed feedback
+□ GET /analytics/:student_id - Dashboard
+
+RAG System:
+□ Ingest CSV to vector DB
+□ Query endpoint for similar scenarios
+□ Few-shot prompt builder
+
+Frontend:
+□ Display 5 domain scores (radar chart)
+□ Show total score and pass/fail
+□ List improvement suggestions
+□ Highlight red flags
+□ Progress tracking
+
+
+Created: 2025-12-03
+Version: 1.0
